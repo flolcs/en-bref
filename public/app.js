@@ -10,7 +10,7 @@ const el = (nom, attrs = {}, ...enfants) => {
 
 const lirePref = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } };
 const ecrirePref = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* navigation privée */ } };
-const prefs = { pays: 'fr', region: '', dep: '', niveau: 'moyenne', duree: 5, synthese: true, ...lirePref('prefs', {}) };
+const prefs = { pays: 'fr', region: '', dep: '', niveau: 'moyenne', duree: 5, ...lirePref('prefs', {}) };
 
 // Quantité d'information : nombre de sujets, nouveautés du jour, extraits par sujet.
 const NIVEAUX = {
@@ -57,18 +57,15 @@ const quand = (t) => (memeJour(t, Date.now()) ? `à ${heure(t)}` : `${new Date(t
 // Espaces insécables : évite un guillemet ou un « ? » isolé en début de ligne.
 const typo = (t) => t.replace(/([«‹]) /g, '$1\u00a0').replace(/ ([»›:;?!%€])/g, '\u00a0$1');
 
-// Textes affichés pour un sujet : les extraits de presse et, dans le point du matin seulement (ia),
-// la synthèse automatique quand elle existe.
-function textes(s, nbExtraits, ia) {
-  const synthese = ia && prefs.synthese && s.synthese?.texte;
-  if (!synthese) return s.extraits.slice(0, nbExtraits);
-  const auto = { texte: synthese, source: 'Synthèse automatique', auto: true };
-  // Une synthèse très courte est complétée par un extrait.
-  return nbExtraits > 2 || (nbExtraits === 2 && synthese.length < 170) ? [auto, ...s.extraits.slice(0, 1)] : [auto];
+// Textes affichés pour un sujet : des extraits de presse dans les onglets ; dans le point du matin,
+// la synthèse de l'IA d'abord. Seuls les sujets du point du matin ont une synthèse.
+function textes(s, nbExtraits) {
+  const extraits = s.extraits.slice(0, nbExtraits);
+  return typeof s.synthese === 'string' ? [{ texte: s.synthese, source: 'Synthèse automatique', auto: true }, ...extraits] : extraits;
 }
 
-function carte(s, nbExtraits, ia = false) {
-  const visibles = textes(s, nbExtraits, ia);
+function carte(s, nbExtraits) {
+  const visibles = textes(s, nbExtraits);
   // Sous une synthèse, les extraits d'origine restent consultables avec les sources.
   const caches = visibles[0]?.auto ? s.extraits.filter((e) => !visibles.includes(e)) : [];
   const paragraphe = (e) => el('p', {}, `${typo(e.texte)} `, el('cite', {}, e.source));
@@ -85,12 +82,14 @@ function carte(s, nbExtraits, ia = false) {
 const liste = (titre, sujets, nbExtraits) => (sujets.length ? el('div', { class: 'liste grille' }, el('h2', { class: 'rubrique' }, titre), ...sujets.map((s) => carte(s, nbExtraits))) : null);
 const message = (texte, bouton, action) => el('div', { class: 'vide' }, el('p', {}, texte), bouton ? el('button', { class: 'plein', type: 'button', onclick: action }, bouton) : null);
 
+// Sujets importants du moment, recalculés à chaque mise à jour.
+const actu = (d) => d.actu || d.matin.sujets;
 const memeUrl = (a, b) => a.sources.some((x) => b.sources.some((y) => x.url === y.url));
 function complementRegion(d, voulu) {
   const r = donnees.get(zoneRegion());
-  if (!r || !d || d.matin.sujets.length >= voulu) return [];
-  const connus = [...d.matin.sujets, ...d.jour];
-  return r.matin.sujets.filter((s) => !connus.some((c) => memeUrl(c, s))).slice(0, voulu - d.matin.sujets.length);
+  if (!r || !d || actu(d).length >= voulu) return [];
+  const connus = [...actu(d), ...d.jour];
+  return actu(r).filter((s) => !connus.some((c) => memeUrl(c, s))).slice(0, voulu - actu(d).length);
 }
 
 const nomPays = () => catalogue.pays.find((p) => p.id === prefs.pays)?.nom || 'National';
@@ -111,9 +110,11 @@ function afficher() {
   const d = donnees.get(cle);
   const blocs = [];
   if (horsLigne && d) blocs.push(message(`Pas de connexion. Dernières actualités reçues ${quand(d.maj)}.`));
-  if (donnees.get('monde')) {
-    const p = composerPoint();
-    if (p.total) blocs.push(el('button', { class: 'matinale', type: 'button', onclick: ouvrirPoint }, el('strong', {}, 'Le point du matin'), el('span', {}, `${p.minutes} min`)));
+  const p = composerPoint();
+  if (p) {
+    // Avant l'heure de parution, l'édition précédente reste lisible, avec son jour.
+    const jour = memeJour(p.des, Date.now()) ? '' : `${new Date(p.des).toLocaleDateString('fr-FR', { weekday: 'long' })}, `;
+    blocs.push(el('button', { class: 'matinale', type: 'button', onclick: ouvrirPoint }, el('strong', {}, 'Le point du matin'), el('span', {}, `${jour}${p.minutes} min`)));
   }
   if (!cle) blocs.push(message("Choisissez votre région ou votre département pour voir l'actualité près de chez vous.", 'Choisir', ouvrirReglages));
   else if (!d) blocs.push(horsLigne ? message('Les actualités ne sont pas accessibles pour le moment.', 'Réessayer', actualiser) : message('Chargement des actualités…'));
@@ -122,30 +123,31 @@ function afficher() {
     // Les plus importants d'abord pour la sélection, puis l'ordre d'arrivée pour l'affichage.
     const nouveaux = d.jour.filter((s) => s.fort || prefs.niveau === 'maximale').sort((a, b) => b.score - a.score).slice(0, n.jour).sort((a, b) => b.vu - a.vu);
     blocs.push(liste('Depuis ce matin', nouveaux, n.extraits));
-    blocs.push(liste("L'essentiel", d.matin.sujets.slice(0, n.sujets), n.extraits));
+    blocs.push(liste("L'essentiel", actu(d).filter((s) => !nouveaux.some((x) => memeUrl(x, s))).slice(0, n.sujets), n.extraits));
     if (onglet === 'local') blocs.push(liste(`Ailleurs en région ${region()?.nom || ''}`.trim(), complementRegion(d, n.sujets), n.extraits));
-    if (!d.matin.sujets.length && !d.jour.length) blocs.push(message('Aucune actualité importante récente pour cette zone.'));
+    if (!actu(d).length && !d.jour.length) blocs.push(message('Aucune actualité importante récente pour cette zone.'));
   }
   $('#contenu').replaceChildren(...blocs.filter(Boolean));
-  if (d) $('#maj').textContent = `Actualisé ${quand(d.maj)}. Les textes sont des extraits des articles cités. Dans le point du matin, les synthèses automatiques sont écrites par une IA et peuvent contenir des erreurs.`;
+  if (d) $('#maj').textContent = `Actualisé ${quand(d.maj)}. Les textes sont des extraits des articles cités.`;
 }
 
 /* ---------- Le point du matin : 5, 10 ou 15 minutes de lecture ---------- */
 
 const MOTS_MINUTE = 220;
-const extraitsPoint = () => (prefs.duree > 5 ? 3 : 2);
-const nbMots = (s) => [s.titre, ...textes(s, extraitsPoint(), true).map((e) => e.texte)].join(' ').split(/\s+/).length;
+// Extraits de presse ajoutés sous la synthèse, selon le temps de lecture.
+const extraitsPoint = () => ({ 5: 0, 10: 1, 15: 2 }[prefs.duree]);
+const nbMots = (s) => [s.titre, ...textes(s, extraitsPoint()).map((e) => e.texte)].join(' ').split(/\s+/).length;
 
 function composerPoint() {
-  const local = donnees.get(zone('local'));
+  const edition = (donnees.get('point')?.editions || []).filter((e) => e.des <= Date.now() && Object.values(e.zones).flat().length).at(-1);
+  if (!edition) return null;
   const files = [
-    ['Monde', donnees.get('monde')?.matin.sujets || []],
-    [nomPays(), donnees.get(zone('pays'))?.matin.sujets || []],
-    [nomLocal(), local ? [...local.matin.sujets, ...complementRegion(local, 4 + prefs.duree)] : []],
+    ['Monde', edition.zones.monde || []],
+    [nomPays(), edition.zones[zone('pays')] || []],
   ];
   const choisis = files.map(() => []);
   let mots = 0;
-  // À tour de rôle entre les trois niveaux, du plus important au moins important.
+  // À tour de rôle entre le monde et le pays, du plus important au moins important.
   for (let rang = 0; rang < 30; rang++) files.forEach(([, sujets], i) => {
     const s = sujets[rang];
     if (!s || choisis.some((c) => c.some((x) => memeUrl(x, s)))) return;
@@ -154,7 +156,7 @@ function composerPoint() {
     mots += n;
     choisis[i].push(s);
   });
-  return { sections: files.map(([nom], i) => [nom, choisis[i]]), total: choisis.flat().length, minutes: Math.max(1, Math.round(mots / MOTS_MINUTE)) };
+  return { sections: files.map(([nom], i) => [nom, choisis[i]]), des: edition.des, minutes: Math.max(1, Math.round(mots / MOTS_MINUTE)) };
 }
 
 // Même croix que dans les réglages.
@@ -168,13 +170,14 @@ function boutonFermer() {
 
 function remplirPoint() {
   const p = composerPoint();
-  const date = new Date(donnees.get('monde').matin.heure).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = new Date(p.des).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const feuille = el('div', { class: 'feuille' },
     el('div', { class: 'barre' }, el('h2', { id: 'point-titre', tabindex: '-1', autofocus: '' }, 'Le point du matin'), boutonFermer()),
     el('p', { class: 'date' }, `${date}, ${p.minutes} min de lecture`));
   feuille.append(choix('duree-point', 'Temps de lecture', DUREES.map((d) => [d, `${d} min`]), prefs.duree, (d) => { changer({ duree: Number(d) }); remplirPoint(); $('#point input:checked').focus(); }));
-  for (const [nom, sujets] of p.sections) if (sujets.length) feuille.append(el('h2', { class: 'rubrique' }, nom), ...sujets.map((s) => carte(s, extraitsPoint(), true)));
-  feuille.append(el('p', { class: 'note' }, p.minutes < prefs.duree ? `Vous êtes à jour : l'actualité de ce matin tient en ${p.minutes} min.` : 'Vous êtes à jour.'));
+  for (const [nom, sujets] of p.sections) if (sujets.length) feuille.append(el('h2', { class: 'rubrique' }, nom), ...sujets.map((s) => carte(s, extraitsPoint())));
+  feuille.append(el('p', { class: 'note' }, p.minutes < prefs.duree ? `Vous êtes à jour : l'actualité de ce matin tient en ${p.minutes} min.` : 'Vous êtes à jour.'),
+    el('p', { class: 'note' }, 'Les synthèses automatiques sont écrites par une IA à partir des articles cités et peuvent contenir des erreurs.'));
   $('#point').replaceChildren(feuille);
 }
 
@@ -209,8 +212,7 @@ function remplirReglages() {
   $('#choix-quantite').replaceChildren(
     choix('niveau', "Quantité d'information", Object.entries(NIVEAUX).map(([v, n]) => [v, n.nom]), prefs.niveau, (v) => { changer({ niveau: v }); $('#choix-quantite input[name=niveau]:checked').focus(); }),
     el('p', { class: 'aide' }, `Jusqu'à ${NIVEAUX[prefs.niveau].sujets} sujets par onglet, ${NIVEAUX[prefs.niveau].extraits > 1 ? `${NIVEAUX[prefs.niveau].extraits} extraits` : '1 extrait'} au plus par sujet.`),
-    choix('duree', 'Point du matin', DUREES.map((d) => [d, `${d} min`]), prefs.duree, (d) => { changer({ duree: Number(d) }); $('#choix-quantite input[name=duree]:checked').focus(); }),
-    choix('synthese', 'Synthèses IA du point du matin', [['oui', 'Avec'], ['non', 'Sans']], prefs.synthese ? 'oui' : 'non', (v) => { changer({ synthese: v === 'oui' }); $('#choix-quantite input[name=synthese]:checked').focus(); }));
+    choix('duree', 'Point du matin', DUREES.map((d) => [d, `${d} min`]), prefs.duree, (d) => { changer({ duree: Number(d) }); $('#choix-quantite input[name=duree]:checked').focus(); }));
   $('#choix-pays').value = prefs.pays;
   $('#choix-region').value = prefs.region;
   $('#choix-dep').value = prefs.dep;
@@ -278,7 +280,7 @@ async function actualiser() {
   dernierChargement = Date.now();
   horsLigne = false;
   afficher();
-  await Promise.all([zone('monde'), zone('pays'), zone('local'), zoneRegion()].map(charger));
+  await Promise.all(['point', zone('monde'), zone('pays'), zone('local'), zoneRegion()].map(charger));
   afficher();
 }
 
