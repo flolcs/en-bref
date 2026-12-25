@@ -25,6 +25,8 @@ La publication démarre seule. Suivez-la dans l'onglet **Actions**. Quand la pas
 2. Touchez **Partager**, puis **Sur l'écran d'accueil**.
 3. Ouvrez **En bref** depuis son icône et choisissez votre pays, votre région et votre département avec le bouton en haut à droite.
 
+**Icône sombre.** Avec l'apparence **Sombre** des icônes, iOS assombrit lui-même l'icône installée, sans rien changer dans l'application. Pour avoir en permanence la version sombre dessinée, ouvrez dans Safari l'adresse suivie de `?icone=sombre`, puis ajoutez-la à l'écran d'accueil. C'est une nouvelle installation : choisissez de nouveau vos réglages et réactivez les alertes.
+
 ## 4. Activer les alertes (facultatif, iOS 16.4 ou plus récent)
 
 À faire sur chaque appareil, depuis l'application installée :
