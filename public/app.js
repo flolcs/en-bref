@@ -135,7 +135,7 @@ function afficher() {
 
 const MOTS_MINUTE = 220;
 // Extraits de presse ajoutés sous la synthèse, selon le temps de lecture.
-const extraitsPoint = () => ({ 5: 0, 10: 1, 15: 2 }[prefs.duree]);
+const extraitsPoint = () => ({ 5: 1, 10: 2, 15: 3 }[prefs.duree]);
 const nbMots = (s) => [s.titre, ...textes(s, extraitsPoint()).map((e) => e.texte)].join(' ').split(/\s+/).length;
 
 function composerPoint() {
