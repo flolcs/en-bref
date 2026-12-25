@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>En bref</title>
+<meta name="description" content="L'essentiel de l'actualité mondiale, nationale et locale.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fbf5ed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="En bref">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="entete">
+  <div>
+    <p id="date" class="date"></p>
+    <h1 id="titre">En bref</h1>
+  </div>
+  <button id="ouvrir-reglages" class="rond" aria-label="Réglages">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>
+  </button>
+</header>
+
+<main id="contenu" role="tabpanel" tabindex="-1"></main>
+
+<div class="onglets" role="tablist" aria-label="Niveau d'actualité">
+  <button role="tab" data-onglet="monde" aria-controls="contenu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17"/></svg>
+    <span>Monde</span>
+  </button>
+  <button role="tab" data-onglet="pays" aria-controls="contenu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2.5 4 2.5 4H6"/></svg>
+    <span id="nom-pays">National</span>
+  </button>
+  <button role="tab" data-onglet="local" aria-controls="contenu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-5.8 6.5-11a6.5 6.5 0 0 0-13 0c0 5.200 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg>
+    <span id="nom-local">Local</span>
+  </button>
+</div>
+
+<dialog id="point" aria-labelledby="point-titre"></dialog>
+
+<dialog id="reglages" aria-labelledby="reglages-titre">
+  <div class="feuille">
+    <div class="barre"><h2 id="reglages-titre">Réglages</h2><button type="button" class="lien" data-fermer>Terminé</button></div>
+    <div id="choix-quantite"></div>
+    <label>Pays de l'onglet national<select id="choix-pays"></select></label>
+    <label>Région de l'onglet local<select id="choix-region"></select></label>
+    <label id="bloc-dep">Département<select id="choix-dep"></select></label>
+    <section>
+      <h3>Alertes</h3>
+      <p id="etat-alertes"></p>
+      <button type="button" id="activer" class="plein">Activer les alertes</button>
+      <div id="bloc-code" hidden>
+        <textarea id="code" readonly rows="3" aria-label="Code d'alerte de cet appareil"></textarea>
+        <button type="button" id="copier" class="plein">Copier le code</button>
+      </div>
+    </section>
+    <p class="note" id="maj"></p>
+  </div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
