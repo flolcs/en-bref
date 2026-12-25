@@ -4,6 +4,6 @@
   "synthese": {
     "active": true,
     "zones": ["monde", "pays-fr"],
-    "minutes": 6
+    "minutes": 8
   }
 }
