@@ -1,0 +1,91 @@
+name: Publier les actualités
+
+on:
+  schedule:
+    - cron: '7,37 2-21 * * *' # heures UTC
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: Envoyer une notification d'essai
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: publication
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.base_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: pages
+        uses: actions/configure-pages@v6
+      # IA libre (Ministral 3 3B, licence Apache 2.0), exécutée ici même par llama.cpp. Facultative :
+      # si une de ces étapes échoue, les actualités sont publiées avec les extraits de presse.
+      - id: ia
+        name: Lire le réglage des synthèses
+        run: echo "active=$(node -p "JSON.parse(fs.readFileSync('reglages.json')).synthese?.active === true")" >> "$GITHUB_OUTPUT"
+      - name: Retrouver l'IA en mémoire
+        if: steps.ia.outputs.active == 'true'
+        continue-on-error: true
+        uses: actions/cache@v6
+        with:
+          path: ia
+          key: ia-b13368-ministral-3-3b-q4
+      - name: Démarrer l'IA
+        if: steps.ia.outputs.active == 'true'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          # Le dossier « ia » ne reçoit que des fichiers complets et vérifiés : il est mis en mémoire.
+          telecharger() { # adresse, fichier, empreinte attendue
+            [ -f "ia/$2" ] && return 0
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$2" "$1" && echo "$3  $RUNNER_TEMP/$2" | sha256sum -c - && mkdir -p ia && mv "$RUNNER_TEMP/$2" "ia/$2"
+          }
+          telecharger https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf modele.gguf 9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8
+          telecharger https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz llama.tar.gz 20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83
+          mkdir -p "$RUNNER_TEMP/llama" && tar -xzf ia/llama.tar.gz -C "$RUNNER_TEMP/llama"
+          serveur=$(find "$RUNNER_TEMP/llama" -name llama-server -type f | head -n 1)
+          LD_LIBRARY_PATH=$(dirname "$serveur") nohup "$serveur" -m ia/modele.gguf -c 4096 -np 1 -t 4 --host 127.0.0.1 --port 8080 > "$RUNNER_TEMP/ia.log" 2>&1 &
+      - name: Préparer les actualités
+        run: node moteur/generer.mjs
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+          IA: http://127.0.0.1:8080
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+      - name: Envoyer les alertes
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+          ESSAI: ${{ inputs.essai }}
+          ALERTES_IPHONE: ${{ secrets.ALERTES_IPHONE }}
+          ALERTES_IPAD: ${{ secrets.ALERTES_IPAD }}
+        run: |
+          if [ -n "$ALERTES_IPHONE$ALERTES_IPAD" ]; then
+            npm install --no-save --no-audit --no-fund --ignore-scripts web-push@3.6.7
+            node moteur/alerter.mjs
+          fi
+      # GitHub suspend les tâches planifiées après 60 jours sans modification du dépôt.
+      - name: Garder la planification active
+        run: gh workflow enable publier.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
