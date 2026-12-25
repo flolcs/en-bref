@@ -36,7 +36,7 @@ jobs:
           node-version: 24
       - id: pages
         uses: actions/configure-pages@v6
-      # IA libre (Ministral 3 3B, licence Apache 2.0), exécutée ici même par llama.cpp. Facultative :
+      # IA libre (Ministral 3 8B, licence Apache 2.0), exécutée ici même par llama.cpp. Facultative :
       # si une de ces étapes échoue, les actualités sont publiées avec les extraits de presse.
       - id: ia
         name: Lire le réglage des synthèses
@@ -47,18 +47,18 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ia
-          key: ia-b13368-ministral-3-3b-q4
+          key: ia-b13368-ministral-3-8b-q4
       - name: Démarrer l'IA
         if: steps.ia.outputs.active == 'true'
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: |
           # Le dossier « ia » ne reçoit que des fichiers complets et vérifiés : il est mis en mémoire.
           telecharger() { # adresse, fichier, empreinte attendue
             [ -f "ia/$2" ] && return 0
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$2" "$1" && echo "$3  $RUNNER_TEMP/$2" | sha256sum -c - && mkdir -p ia && mv "$RUNNER_TEMP/$2" "ia/$2"
           }
-          telecharger https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf modele.gguf 9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8
+          telecharger https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/resolve/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf modele.gguf 33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761
           telecharger https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz llama.tar.gz 20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83
           mkdir -p "$RUNNER_TEMP/llama" && tar -xzf ia/llama.tar.gz -C "$RUNNER_TEMP/llama"
           serveur=$(find "$RUNNER_TEMP/llama" -name llama-server -type f | head -n 1)
