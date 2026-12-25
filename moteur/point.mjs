@@ -1,7 +1,7 @@
 // Le point du matin : une édition par jour, préparée dans la nuit et montrée à partir de l'heure choisie.
 // Seuls les sujets dont la synthèse a passé les vérifications y figurent. Aucun accès réseau ici.
 import { heureLocale } from './moteur.mjs';
-import { recoupable, synthese } from './synthese.mjs';
+import { recoupable, refus, synthese } from './synthese.mjs';
 
 const H = 3600e3;
 const PAR_ZONE = 24;
@@ -35,6 +35,13 @@ export function ouvrir(point, apres, maintenant, reglages) {
       reste,
     });
   }
+  // Si les vérifications ont été renforcées depuis, les synthèses qui ne passent plus sont refaites.
+  const e = editionDuJour({ editions }, maintenant, reglages);
+  if (e) for (const [zone, sujets] of Object.entries(e.zones)) {
+    const douteux = sujets.filter((s) => refus(s.synthese, s));
+    e.zones[zone] = sujets.filter((s) => !douteux.includes(s));
+    e.reste.unshift(...douteux.map(({ synthese: _, ...sujet }) => ({ zone, sujet })));
+  }
   return { editions: editions.slice(-2) };
 }
 
@@ -49,6 +56,7 @@ export async function completer(edition, { demander, echeance, noter = () => {} 
     if (r.texte) { bilan.faites++; edition.zones[zone].push({ ...sujet, synthese: r.texte }); } else bilan.refusees++;
     noter(`${r.texte ? 'Synthèse faite' : 'Sujet écarté'} (${r.essais} essai${r.essais > 1 ? 's' : ''}${r.motif ? `, ${r.motif}` : ''}) : ${sujet.titre}`);
   }
+  for (const l of Object.values(edition.zones)) l.sort((a, b) => b.score - a.score);
   return bilan;
 }
 

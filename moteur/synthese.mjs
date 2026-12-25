@@ -27,7 +27,7 @@ export function messages(s) {
     ...s.sources.map((x) => `Titre (${x.nom}) : ${x.titre}`),
     ...s.extraits.map((e) => `Résumé (${e.source}) : ${e.texte}`),
   ];
-  return [{ role: 'system', content: CONSIGNES }, { role: 'user', content: `${lignes.join('\n')}\n\nSynthèse :` }];
+  return [{ role: 'system', content: CONSIGNES }, { role: 'user', content: `${lignes.join('\n')}\n\nFait à résumer : ${s.titre}\nSi certains textes parlent d'un autre fait, ne les utilise pas.\n\nSynthèse :` }];
 }
 
 /* ---------- Vérifications ---------- */
@@ -61,11 +61,22 @@ const NEUTRES = new Set(`alors apres aussi autre autres aupres avant avec avoir 
 // Équivalences sûres : un mot d'une ligne est admis si un autre de la même ligne est dans les sources.
 const FAMILLES = ['mort morts morte mortes deces decede decedes decedee decedees tue tues tuee tuees', 'arrete arretes arretee arretees arrestation interpelle interpelles interpellee interpellees interpellation', 'fuite cavale', 'prison reclusion', 'tir tirs fusillade'].map((l) => l.split(' '));
 
+const racine = (m) => (m.length > 6 ? m.slice(0, Math.max(5, m.length - 3)) : m.replace(/(es|s|e|x)$/, ''));
+
+// La synthèse doit traiter le fait annoncé par le titre, et non un fait voisin présent dans les sources :
+// au moins deux mots importants du titre, dont un nom propre s'il en contient.
+export function memeFait(texte, titre) {
+  const themes = (l) => new Set(l.filter((m) => m.length > 3 && !NEUTRES.has(m) && !FAMILLES[0].includes(m)).map(racine));
+  const dit = themes(enMots(texte));
+  const attendus = themes(enMots(titre));
+  const noms = themes([...titre.matchAll(/\p{Lu}[\p{L}\d]*/gu)].filter((m) => m.index > 0).flatMap((m) => enMots(m[0])));
+  return [...attendus].filter((m) => dit.has(m)).length >= Math.min(2, attendus.size) && (!noms.size || [...noms].some((m) => dit.has(m)));
+}
+
 // Mots porteurs de sens d'une phrase qui ne viennent d'aucune source : ce sont des ajouts de l'IA.
 export function ajouts(phrase, s) {
   const source = [...new Set(enMots(matiere(s).join(' ')))];
   const connus = new Set(source);
-  const racine = (m) => (m.length > 6 ? m.slice(0, Math.max(5, m.length - 3)) : m.replace(/(es|s|e|x)$/, ''));
   const racines = new Set(source.map(racine));
   return enMots(phrase).filter((m) => m.length > 3 && !/^\d/.test(m) && !NEUTRES.has(m) && !UNITES[m] && !connus.has(m) && !racines.has(racine(m))
     && !source.some((x) => m.length > 6 && x.length > 6 && x.startsWith(racine(m)))
@@ -105,6 +116,8 @@ export function refus(texte, s) {
     return `nom inconnu : ${m[0]}`;
   }
 
+  if (!memeFait(texte, s.titre)) return 'autre fait que le titre';
+
   // Présomption d'innocence et incertitude : une réserve des sources ne doit pas disparaître.
   if (RESERVE.test(simple(matiere({ ...s, extraits: [] }).join(' '))) && !RESERVE.test(simple(texte))) return 'réserve perdue';
 
@@ -125,9 +138,10 @@ export function refus(texte, s) {
 const ESSAIS = 4;
 
 // Explique à l'IA ce qu'elle doit corriger.
-function correction(motif, interdits, dernier) {
+function correction(motif, interdits, dernier, titre) {
   const l = [];
   if (interdits.size) l.push(`Ces mots ou nombres ne figurent pas dans les textes fournis, ne les emploie pas et n'écris pas l'idée qu'ils expriment : ${[...interdits].join(', ')}.`);
+  if (motif === 'autre fait que le titre') l.push(`Ta synthèse ne parle pas du bon fait. Résume seulement celui-ci : ${titre}.`);
   if (motif === 'réserve perdue') l.push('Garde la réserve des sources, par exemple « selon », « probablement » ou « accusé de ».');
   if (motif === 'recopie') l.push("Tu as recopié un long passage : reformule-le sans ajouter d'information.");
   if (motif === 'longueur' || motif === 'phrase coupée') l.push('Écris entre 20 et 70 mots, en phrases complètes.');
@@ -150,7 +164,7 @@ export async function synthese(s, demander) {
     for (const n of nombres(brut)) if (!permis.has(n)) interdits.add(n);
     const nom = motif.match(/^nom inconnu : (.+)/);
     if (nom) interdits.add(nom[1]);
-    suite = [{ role: 'assistant', content: brut || '…' }, { role: 'user', content: correction(motif, interdits, essai === ESSAIS - 1) }];
+    suite = [{ role: 'assistant', content: brut || '…' }, { role: 'user', content: correction(motif, interdits, essai === ESSAIS - 1, s.titre) }];
   }
   return { texte: '', essais: ESSAIS, motif };
 }
