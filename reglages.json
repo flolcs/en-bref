@@ -1,9 +1,10 @@
 {
   "fuseau": "Europe/Paris",
   "heureMatin": 6,
+  "heurePreparation": 3,
   "synthese": {
     "active": true,
     "zones": ["monde", "pays-fr"],
-    "minutes": 8
+    "minutes": 80
   }
 }

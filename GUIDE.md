@@ -38,18 +38,19 @@ Ce code est personnel : ne le mettez jamais dans un fichier du dépôt, qui est 
 
 ## Fonctionnement
 
-- Toutes les demi-heures environ, de 4 h à 23 h 30 en hiver et de 5 h à 0 h 30 en été, GitHub lit environ 300 flux de presse, regroupe les articles qui parlent du même fait et les classe. Le nombre de médias qui en parlent compte le plus.
-- **Le point du matin** est figé au premier passage après 6 h. GitHub peut avoir du retard, surtout aux heures chargées.
+- Une fois par heure, jour et nuit, GitHub lit environ 300 flux de presse, regroupe les articles qui parlent du même fait et les classe. Le nombre de médias qui en parlent compte le plus.
+- Les onglets Monde, pays et local sont actualisés à chaque passage, sans IA. GitHub peut avoir du retard, surtout aux heures chargées.
+- **Le point du matin** paraît une fois par jour, à 6 h. Il est préparé dans la nuit, à partir de 3 h, et couvre le monde et la France. Chaque sujet y a une synthèse écrite par l'IA. L'actualité locale reste dans son onglet.
 - Dans les réglages, la **quantité d'information** (minimale, moyenne, maximale) change le nombre de sujets et la longueur des textes. Le **point du matin** se règle sur 5, 10 ou 15 minutes ; il est plus court si l'actualité ne suffit pas à le remplir.
 - **Depuis ce matin** ne montre que les faits nouveaux et importants. Une alerte exige au moins 5 médias pour le monde et le pays, 3 pour le local.
 - Les textes sont des extraits des résumés publiés par les médias, avec leur nom et le lien vers l'article.
-- **Synthèses automatiques** : dans le point du matin seulement, pour les sujets traités par plusieurs médias, une petite IA libre (Ministral 3 8B) écrit de 1 à 3 phrases. Elle tourne sur le serveur de GitHub : ni clé, ni abonnement, ni token. Elle ne lit que les titres et les résumés des médias, pas les articles complets.
-- Chaque synthèse est contrôlée : un nombre ou un nom absent des sources la fait écarter, les phrases contenant un détail absent des sources sont retirées, et les extraits restent affichés. Ces contrôles ne voient pas tout : vérifiez dans les sources ce qui compte pour vous.
+- **Synthèses automatiques** : pour les sujets du point du matin, tous traités par plusieurs médias, une petite IA libre (Ministral 3 8B) écrit de 1 à 3 phrases. Elle tourne sur le serveur de GitHub : ni clé, ni abonnement, ni token. Elle ne lit que les titres et les résumés des médias, pas les articles complets.
+- Chaque synthèse est contrôlée : si elle contient un nombre, un nom ou un détail absent des sources, l'IA la réécrit, jusqu'à quatre essais. Un sujet sans synthèse fiable ne figure pas dans le point du matin ; il reste dans les onglets. Ces contrôles ne voient pas tout : vérifiez dans les sources ce qui compte pour vous.
 - Le regroupement est automatique : il peut parfois rapprocher deux faits voisins ou en séparer un en deux.
 
 ## Personnaliser
 
-- `reglages.json` : heure de l'édition (`heureMatin`) et fuseau horaire. Pour vivre à La Réunion, par exemple : `"Indian/Reunion"`.
-- `reglages.json`, partie `synthese` : `active` (`true` ou `false`), `zones` à synthétiser et `minutes` de calcul au maximum par passage. Zones possibles : `monde`, `pays-fr`, `dep-63` pour un département, `reg-ara` pour une région. Ce fichier est public : y inscrire votre département le rend visible de tous.
-- Pour juger l'IA : **Actions**, dernier passage, étape **Préparer les actualités**. Le journal indique le nombre de synthèses faites ou écartées, et la durée.
+- `reglages.json` : heure de parution du point du matin (`heureMatin`), début de sa préparation (`heurePreparation`) et fuseau horaire. Pour vivre à La Réunion, par exemple : `"Indian/Reunion"`.
+- `reglages.json`, partie `synthese` : `active` (`true` ou `false`), `zones` à synthétiser et `minutes` de calcul au maximum par passage avant la parution. Zones possibles : `monde` et les pays, comme `pays-fr`. Si vous choisissez un autre pays dans l'application, ajoutez-le ici pour qu'il figure dans le point du matin.
+- Pour juger l'IA : **Actions**, dernier passage, étape **Préparer les actualités**. Le journal indique les synthèses faites, les sujets écartés et la durée.
 - `moteur/zones.mjs` : liste des sources.
