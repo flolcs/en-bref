@@ -120,6 +120,8 @@ export function refus(texte, s) {
 
   // Présomption d'innocence et incertitude : une réserve des sources ne doit pas disparaître.
   if (RESERVE.test(simple(matiere({ ...s, extraits: [] }).join(' '))) && !RESERVE.test(simple(texte))) return 'réserve perdue';
+  // Une personne soupçonnée dans un seul des textes ne doit pas devenir coupable dans la synthèse.
+  if (/soupconn|presum|mise?s? en examen|mise?s? en cause/.test(simple(source)) && !RESERVE.test(simple(texte))) return 'réserve perdue';
 
   const longs = [...new Set(enMots(texte).filter((m) => m.length > 4))];
   if (longs.filter(connu).length < longs.length * 0.4) return 'hors sujet';
