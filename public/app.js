@@ -28,6 +28,9 @@ if (!NIVEAUX[prefs.niveau]) prefs.niveau = 'moyenne';
 if (!FORMATS[prefs.format]) prefs.format = 'normal';
 let catalogue = { pays: [], regions: [] };
 const demande = new URLSearchParams(location.search).get('onglet');
+// iOS n'accepte qu'une icône par application web, copiée à l'installation : l'adresse « ?icone=sombre »
+// permet d'installer la version sombre.
+if (new URLSearchParams(location.search).get('icone') === 'sombre') $('link[rel=apple-touch-icon]').href = 'icones/icone-sombre-180.png';
 let onglet = ['monde', 'pays', 'local'].includes(demande) ? demande : lirePref('onglet', 'monde');
 
 const zone = (o) => ({
