@@ -2,7 +2,7 @@ name: Publier les actualités
 
 on:
   schedule:
-    - cron: '7,37 2-21 * * *' # heures UTC
+    - cron: '17 * * * *' # une fois par heure
   push:
     branches: [main]
   workflow_dispatch:
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   publier:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 150
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.base_url }}
@@ -36,11 +36,13 @@ jobs:
           node-version: 24
       - id: pages
         uses: actions/configure-pages@v6
-      # IA libre (Ministral 3 8B, licence Apache 2.0), exécutée ici même par llama.cpp. Facultative :
-      # si une de ces étapes échoue, les actualités sont publiées avec les extraits de presse.
+      # IA libre (Ministral 3 8B, licence Apache 2.0), exécutée ici même par llama.cpp. Elle ne sert
+      # qu'au point du matin. Si une de ces étapes échoue, les actualités sont publiées quand même.
       - id: ia
-        name: Lire le réglage des synthèses
-        run: echo "active=$(node -p "JSON.parse(fs.readFileSync('reglages.json')).synthese?.active === true")" >> "$GITHUB_OUTPUT"
+        name: Voir si le point du matin est à préparer
+        run: node moteur/besoin.mjs | tee -a "$GITHUB_OUTPUT"
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
       - name: Retrouver l'IA en mémoire
         if: steps.ia.outputs.active == 'true'
         continue-on-error: true
@@ -67,7 +69,7 @@ jobs:
         run: node moteur/generer.mjs
         env:
           SITE: ${{ steps.pages.outputs.base_url }}
-          IA: http://127.0.0.1:8080
+          IA: ${{ steps.ia.outputs.active == 'true' && 'http://127.0.0.1:8080' || '' }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
