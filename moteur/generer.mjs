@@ -71,7 +71,7 @@ if (synthese?.active && edition?.reste.length) try {
     // Après l'heure de parution, on publie plus vite ce qui est prêt, puis on complète au passage suivant.
     const minutes = maintenant < edition.des ? synthese.minutes : Math.min(20, synthese.minutes);
     const b = await completer(edition, { demander, echeance: maintenant + minutes * 60_000, noter: (t) => console.log(t) });
-    console.log(`Point du matin : ${b.faites} synthèses faites, ${b.refusees} sujets écartés, ${b.pannes} pannes, ${edition.reste.length} à faire, en ${Math.round((Date.now() - maintenant) / 1000)} s`);
+    console.log(`Point du matin : ${b.faites} synthèses faites, ${b.refusees} sans synthèse, ${b.pannes} pannes, ${edition.reste.length} à faire, en ${Math.round((Date.now() - maintenant) / 1000)} s`);
   }
 } catch (e) { console.log(`Point du matin interrompu : ${e.message}`); }
 // Toute première édition : rien à annoncer.

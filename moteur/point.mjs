@@ -1,10 +1,13 @@
 // Le point du matin : une édition par jour, préparée dans la nuit et montrée à partir de l'heure choisie.
-// Seuls les sujets dont la synthèse a passé les vérifications y figurent. Aucun accès réseau ici.
+// Chaque sujet y a une synthèse vérifiée. Un sujet important que l'IA n'a pas su résumer y figure
+// quand même, avec des extraits d'articles. Aucun accès réseau ici.
 import { heureLocale } from './moteur.mjs';
 import { recoupable, refus, synthese } from './synthese.mjs';
 
 const H = 3600e3;
 const PAR_ZONE = 24;
+// Même barre que « Depuis ce matin » : au moins trois médias et un bon score.
+const important = (s) => s.nb >= 3 && s.score >= 5.5;
 
 const memeUrl = (a, b) => a.sources.some((x) => b.sources.some((y) => x.url === y.url));
 export const editionDuJour = (point, maintenant, { fuseau }) => (point?.editions || []).find((e) => e.date === heureLocale(maintenant, fuseau).jour);
@@ -38,7 +41,7 @@ export function ouvrir(point, apres, maintenant, reglages) {
   // Si les vérifications ont été renforcées depuis, les synthèses qui ne passent plus sont refaites.
   const e = editionDuJour({ editions }, maintenant, reglages);
   if (e) for (const [zone, sujets] of Object.entries(e.zones)) {
-    const douteux = sujets.filter((s) => refus(s.synthese, s));
+    const douteux = sujets.filter((s) => s.synthese && refus(s.synthese, s));
     e.zones[zone] = sujets.filter((s) => !douteux.includes(s));
     e.reste.unshift(...douteux.map(({ synthese: _, ...sujet }) => ({ zone, sujet })));
   }
@@ -53,8 +56,11 @@ export async function completer(edition, { demander, echeance, noter = () => {} 
     let r;
     try { r = await synthese(sujet, demander); } catch (e) { bilan.pannes++; noter(`IA : ${e.message}`); continue; }
     edition.reste.shift();
-    if (r.texte) { bilan.faites++; edition.zones[zone].push({ ...sujet, synthese: r.texte }); } else bilan.refusees++;
-    noter(`${r.texte ? 'Synthèse faite' : 'Sujet écarté'} (${r.essais} essai${r.essais > 1 ? 's' : ''}${r.motif ? `, ${r.motif}` : ''}) : ${sujet.titre}`);
+    if (r.texte) { bilan.faites++; edition.zones[zone].push({ ...sujet, synthese: r.texte }); } else {
+      bilan.refusees++;
+      if (important(sujet)) edition.zones[zone].push(sujet);
+    }
+    noter(`${r.texte ? 'Synthèse faite' : important(sujet) ? 'Extraits gardés' : 'Sujet écarté'} (${r.essais} essai${r.essais > 1 ? 's' : ''}${r.motif ? `, ${r.motif}` : ''}) : ${sujet.titre}`);
   }
   for (const l of Object.values(edition.zones)) l.sort((a, b) => b.score - a.score);
   return bilan;
