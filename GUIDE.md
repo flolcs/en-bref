@@ -43,7 +43,7 @@ Ce code est personnel : ne le mettez jamais dans un fichier du dépôt, qui est 
 - Dans les réglages, la **quantité d'information** (minimale, moyenne, maximale) change le nombre de sujets et la longueur des textes. Le **point du matin** se règle sur 5, 10 ou 15 minutes ; il est plus court si l'actualité ne suffit pas à le remplir.
 - **Depuis ce matin** ne montre que les faits nouveaux et importants. Une alerte exige au moins 5 médias pour le monde et le pays, 3 pour le local.
 - Les textes sont des extraits des résumés publiés par les médias, avec leur nom et le lien vers l'article.
-- **Synthèses automatiques** : pour les sujets traités par plusieurs médias, une petite IA libre (Ministral 3 8B) écrit de 1 à 3 phrases. Elle tourne sur le serveur de GitHub : ni clé, ni abonnement, ni token. Elle ne lit que les titres et les résumés des médias, pas les articles complets.
+- **Synthèses automatiques** : dans le point du matin seulement, pour les sujets traités par plusieurs médias, une petite IA libre (Ministral 3 8B) écrit de 1 à 3 phrases. Elle tourne sur le serveur de GitHub : ni clé, ni abonnement, ni token. Elle ne lit que les titres et les résumés des médias, pas les articles complets.
 - Chaque synthèse est contrôlée : un nombre ou un nom absent des sources la fait écarter, les phrases contenant un détail absent des sources sont retirées, et les extraits restent affichés. Ces contrôles ne voient pas tout : vérifiez dans les sources ce qui compte pour vous.
 - Le regroupement est automatique : il peut parfois rapprocher deux faits voisins ou en séparer un en deux.
 
