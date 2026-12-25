@@ -57,18 +57,18 @@ const quand = (t) => (memeJour(t, Date.now()) ? `à ${heure(t)}` : `${new Date(t
 // Espaces insécables : évite un guillemet ou un « ? » isolé en début de ligne.
 const typo = (t) => t.replace(/([«‹]) /g, '$1\u00a0').replace(/ ([»›:;?!%€])/g, '\u00a0$1');
 
-// Textes affichés pour un sujet : la synthèse automatique si elle existe, sinon les extraits.
-const phrases = (t, n) => (t.match(/.+?[.!?…][»"”]?(?=\s+[\p{Lu}«"“]|$)/gu) || [t]).slice(0, n).join('').trim();
-function textes(s, nbExtraits) {
-  const synthese = prefs.synthese && s.synthese?.texte;
+// Textes affichés pour un sujet : les extraits de presse et, dans le point du matin seulement (ia),
+// la synthèse automatique quand elle existe.
+function textes(s, nbExtraits, ia) {
+  const synthese = ia && prefs.synthese && s.synthese?.texte;
   if (!synthese) return s.extraits.slice(0, nbExtraits);
-  const auto = { texte: nbExtraits === 1 ? phrases(synthese, 2) : synthese, source: 'Synthèse automatique', auto: true };
+  const auto = { texte: synthese, source: 'Synthèse automatique', auto: true };
   // Une synthèse très courte est complétée par un extrait.
   return nbExtraits > 2 || (nbExtraits === 2 && synthese.length < 170) ? [auto, ...s.extraits.slice(0, 1)] : [auto];
 }
 
-function carte(s, nbExtraits) {
-  const visibles = textes(s, nbExtraits);
+function carte(s, nbExtraits, ia = false) {
+  const visibles = textes(s, nbExtraits, ia);
   // Sous une synthèse, les extraits d'origine restent consultables avec les sources.
   const caches = visibles[0]?.auto ? s.extraits.filter((e) => !visibles.includes(e)) : [];
   const paragraphe = (e) => el('p', {}, `${typo(e.texte)} `, el('cite', {}, e.source));
@@ -127,14 +127,14 @@ function afficher() {
     if (!d.matin.sujets.length && !d.jour.length) blocs.push(message('Aucune actualité importante récente pour cette zone.'));
   }
   $('#contenu').replaceChildren(...blocs.filter(Boolean));
-  if (d) $('#maj').textContent = `Actualisé ${quand(d.maj)}. Les textes sont des extraits des articles cités. Les synthèses automatiques, signalées comme telles, sont écrites par une IA et peuvent contenir des erreurs.`;
+  if (d) $('#maj').textContent = `Actualisé ${quand(d.maj)}. Les textes sont des extraits des articles cités. Dans le point du matin, les synthèses automatiques sont écrites par une IA et peuvent contenir des erreurs.`;
 }
 
 /* ---------- Le point du matin : 5, 10 ou 15 minutes de lecture ---------- */
 
 const MOTS_MINUTE = 220;
 const extraitsPoint = () => (prefs.duree > 5 ? 3 : 2);
-const nbMots = (s) => [s.titre, ...textes(s, extraitsPoint()).map((e) => e.texte)].join(' ').split(/\s+/).length;
+const nbMots = (s) => [s.titre, ...textes(s, extraitsPoint(), true).map((e) => e.texte)].join(' ').split(/\s+/).length;
 
 function composerPoint() {
   const local = donnees.get(zone('local'));
@@ -173,7 +173,7 @@ function remplirPoint() {
     el('div', { class: 'barre' }, el('h2', { id: 'point-titre', tabindex: '-1', autofocus: '' }, 'Le point du matin'), boutonFermer()),
     el('p', { class: 'date' }, `${date}, ${p.minutes} min de lecture`));
   feuille.append(choix('duree-point', 'Temps de lecture', DUREES.map((d) => [d, `${d} min`]), prefs.duree, (d) => { changer({ duree: Number(d) }); remplirPoint(); $('#point input:checked').focus(); }));
-  for (const [nom, sujets] of p.sections) if (sujets.length) feuille.append(el('h2', { class: 'rubrique' }, nom), ...sujets.map((s) => carte(s, extraitsPoint())));
+  for (const [nom, sujets] of p.sections) if (sujets.length) feuille.append(el('h2', { class: 'rubrique' }, nom), ...sujets.map((s) => carte(s, extraitsPoint(), true)));
   feuille.append(el('p', { class: 'note' }, p.minutes < prefs.duree ? `Vous êtes à jour : l'actualité de ce matin tient en ${p.minutes} min.` : 'Vous êtes à jour.'));
   $('#point').replaceChildren(feuille);
 }
@@ -210,7 +210,7 @@ function remplirReglages() {
     choix('niveau', "Quantité d'information", Object.entries(NIVEAUX).map(([v, n]) => [v, n.nom]), prefs.niveau, (v) => { changer({ niveau: v }); $('#choix-quantite input[name=niveau]:checked').focus(); }),
     el('p', { class: 'aide' }, `Jusqu'à ${NIVEAUX[prefs.niveau].sujets} sujets par onglet, ${NIVEAUX[prefs.niveau].extraits > 1 ? `${NIVEAUX[prefs.niveau].extraits} extraits` : '1 extrait'} au plus par sujet.`),
     choix('duree', 'Point du matin', DUREES.map((d) => [d, `${d} min`]), prefs.duree, (d) => { changer({ duree: Number(d) }); $('#choix-quantite input[name=duree]:checked').focus(); }),
-    choix('synthese', 'Synthèses automatiques (IA)', [['oui', 'Avec'], ['non', 'Sans']], prefs.synthese ? 'oui' : 'non', (v) => { changer({ synthese: v === 'oui' }); $('#choix-quantite input[name=synthese]:checked').focus(); }));
+    choix('synthese', 'Synthèses IA du point du matin', [['oui', 'Avec'], ['non', 'Sans']], prefs.synthese ? 'oui' : 'non', (v) => { changer({ synthese: v === 'oui' }); $('#choix-quantite input[name=synthese]:checked').focus(); }));
   $('#choix-pays').value = prefs.pays;
   $('#choix-region').value = prefs.region;
   $('#choix-dep').value = prefs.dep;
