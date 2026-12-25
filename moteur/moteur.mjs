@@ -276,7 +276,7 @@ export function composer(options) {
   let r;
   for (const h of paliers) {
     r = composerSur({ ...options, fenetre: h * H });
-    if (r.matin.sujets.length >= (options.niveau === 'local' ? 10 : 6) || r.matin === options.precedent?.matin) break;
+    if (r.actu.length >= (options.niveau === 'local' ? 10 : 6)) break;
   }
   return r;
 }
@@ -323,7 +323,8 @@ function composerSur({ articles, precedent, maintenant, fuseau, niveau, heureMat
     }
     jour = [...jour].sort((a, b) => b.score - a.score).slice(0, PAR_JOUR[niveau]).sort((a, b) => b.vu - a.vu);
   }
-  return { maj: maintenant, matin, jour, alertes, nbArticles: retenus.length, nbSources: new Set(retenus.map((a) => a.source)).size };
+  // « actu » est recalculé à chaque passage ; « matin » sert de repère pour savoir ce qui est nouveau.
+  return { maj: maintenant, actu: uniques.slice(0, PAR_EDITION[niveau]), matin, jour, alertes, nbArticles: retenus.length, nbSources: new Set(retenus.map((a) => a.source)).size };
 }
 
 /* ---------- Assemblage de toutes les zones ---------- */

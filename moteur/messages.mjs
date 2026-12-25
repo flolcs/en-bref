@@ -1,13 +1,14 @@
 // Décide des notifications à envoyer, en comparant les données avant et après.
 const ongletDe = (cle) => (cle === 'monde' ? 'monde' : cle.startsWith('pays-') ? 'pays' : 'local');
 
-export function messagesParZone(avant, apres) {
+// edition : point du matin qui vient de paraître, ou null.
+export function messagesParZone(avant, apres, edition) {
   const r = {};
   for (const [cle, d] of Object.entries(apres)) {
     const p = avant[cle];
     if (!p) continue; // première publication : rien à annoncer
     const l = [];
-    if (cle === 'monde' && d.matin.date !== p.matin.date) l.push({ id: 'matin', titre: 'Le point du matin est prêt', texte: d.matin.sujets.slice(0, 2).map((s) => s.titre).join(' • '), onglet: 'monde' });
+    if (cle === 'monde' && edition) l.push({ id: 'matin', titre: 'Le point du matin est prêt', texte: Object.values(edition.zones).flatMap((z) => z.slice(0, 1)).map((s) => s.titre).join(' • '), onglet: 'monde' });
     for (const a of d.alertes) if (!p.alertes.some((x) => x.id === a.id)) l.push({ id: a.id, titre: d.nom, texte: a.titre, onglet: ongletDe(cle) });
     if (l.length) r[cle] = l;
   }
