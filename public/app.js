@@ -63,7 +63,8 @@ function textes(s, nbExtraits) {
   const synthese = prefs.synthese && s.synthese?.texte;
   if (!synthese) return s.extraits.slice(0, nbExtraits);
   const auto = { texte: nbExtraits === 1 ? phrases(synthese, 2) : synthese, source: 'Synthèse automatique', auto: true };
-  return nbExtraits > 2 ? [auto, ...s.extraits.slice(0, 1)] : [auto];
+  // Une synthèse très courte est complétée par un extrait.
+  return nbExtraits > 2 || (nbExtraits === 2 && synthese.length < 170) ? [auto, ...s.extraits.slice(0, 1)] : [auto];
 }
 
 function carte(s, nbExtraits) {
@@ -156,11 +157,20 @@ function composerPoint() {
   return { sections: files.map(([nom], i) => [nom, choisis[i]]), total: choisis.flat().length, minutes: Math.max(1, Math.round(mots / MOTS_MINUTE)) };
 }
 
+// Même croix que dans les réglages.
+function boutonFermer() {
+  const b = $('[data-fermer]').cloneNode(true);
+  b.removeAttribute('data-fermer');
+  b.setAttribute('aria-label', 'Fermer le point du matin');
+  b.addEventListener('click', () => $('#point').close());
+  return b;
+}
+
 function remplirPoint() {
   const p = composerPoint();
   const date = new Date(donnees.get('monde').matin.heure).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const feuille = el('div', { class: 'feuille' },
-    el('div', { class: 'barre' }, el('h2', { id: 'point-titre' }, 'Le point du matin'), el('button', { class: 'lien', type: 'button', onclick: () => $('#point').close() }, 'Fermer')),
+    el('div', { class: 'barre' }, el('h2', { id: 'point-titre', tabindex: '-1', autofocus: '' }, 'Le point du matin'), boutonFermer()),
     el('p', { class: 'date' }, `${date}, ${p.minutes} min de lecture`));
   feuille.append(choix('duree-point', 'Temps de lecture', DUREES.map((d) => [d, `${d} min`]), prefs.duree, (d) => { changer({ duree: Number(d) }); remplirPoint(); $('#point input:checked').focus(); }));
   for (const [nom, sujets] of p.sections) if (sujets.length) feuille.append(el('h2', { class: 'rubrique' }, nom), ...sujets.map((s) => carte(s, extraitsPoint())));
@@ -171,6 +181,7 @@ function remplirPoint() {
 function ouvrirPoint() {
   remplirPoint();
   $('#point').showModal();
+  $('meta[name=theme-color]').content = '#f8e3d5';
   $('#point').scrollTop = 0;
 }
 
@@ -289,6 +300,7 @@ boutons.forEach((b, i) => {
 });
 $('#ouvrir-reglages').addEventListener('click', ouvrirReglages);
 $('[data-fermer]').addEventListener('click', () => $('#reglages').close());
+$('#point').addEventListener('close', () => { $('meta[name=theme-color]').content = '#fbf5ed'; });
 $('#choix-pays').addEventListener('change', (e) => changer({ pays: e.target.value }));
 $('#choix-region').addEventListener('change', (e) => {
   const r = catalogue.regions.find((x) => x.id === e.target.value);
