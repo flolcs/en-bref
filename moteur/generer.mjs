@@ -56,7 +56,9 @@ async function iaPrete() {
   }
   return false;
 }
-if (synthese?.active) try {
+// Synthèses désactivées : on retire aussi celles des passages précédents.
+if (!synthese?.active) for (const d of Object.values(apres)) for (const s of [...d.matin.sujets, ...d.jour]) delete s.synthese;
+else try {
   const liste = aFaire(apres, avant, synthese.zones);
   if (!liste.length) console.log('Synthèses : rien de nouveau');
   else if (!IA || !(await iaPrete())) console.log('Synthèses : IA indisponible, extraits conservés');
