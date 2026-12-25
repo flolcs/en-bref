@@ -10,7 +10,7 @@ const el = (nom, attrs = {}, ...enfants) => {
 
 const lirePref = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } };
 const ecrirePref = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* navigation privée */ } };
-const prefs = { pays: 'fr', region: '', dep: '', niveau: 'moyenne', duree: 5, ...lirePref('prefs', {}) };
+const prefs = { pays: 'fr', region: '', dep: '', niveau: 'moyenne', format: 'normal', ...lirePref('prefs', {}) };
 
 // Quantité d'information : nombre de sujets, nouveautés du jour, extraits par sujet.
 const NIVEAUX = {
@@ -18,9 +18,14 @@ const NIVEAUX = {
   moyenne: { nom: 'Moyenne', sujets: 10, jour: 6, extraits: 2 },
   maximale: { nom: 'Maximale', sujets: 20, jour: 15, extraits: 3 },
 };
-const DUREES = [5, 10, 15];
+// Le point du matin : sujets par rubrique et extraits d'articles sous chaque synthèse.
+const FORMATS = {
+  court: { nom: 'Court', sujets: 4, extraits: 0 },
+  normal: { nom: 'Normal', sujets: 8, extraits: 1 },
+  complet: { nom: 'Complet', sujets: 24, extraits: 2 },
+};
 if (!NIVEAUX[prefs.niveau]) prefs.niveau = 'moyenne';
-if (!DUREES.includes(prefs.duree)) prefs.duree = 5;
+if (!FORMATS[prefs.format]) prefs.format = 'normal';
 let catalogue = { pays: [], regions: [] };
 const demande = new URLSearchParams(location.search).get('onglet');
 let onglet = ['monde', 'pays', 'local'].includes(demande) ? demande : lirePref('onglet', 'monde');
@@ -57,22 +62,19 @@ const quand = (t) => (memeJour(t, Date.now()) ? `à ${heure(t)}` : `${new Date(t
 // Espaces insécables : évite un guillemet ou un « ? » isolé en début de ligne.
 const typo = (t) => t.replace(/([«‹]) /g, '$1\u00a0').replace(/ ([»›:;?!%€])/g, '\u00a0$1');
 
-// Textes affichés pour un sujet : des extraits de presse dans les onglets ; dans le point du matin,
-// la synthèse de l'IA d'abord. Seuls les sujets du point du matin ont une synthèse.
-function textes(s, nbExtraits) {
-  const extraits = s.extraits.slice(0, nbExtraits);
-  return typeof s.synthese === 'string' ? [{ texte: s.synthese, source: 'Synthèse automatique', auto: true }, ...extraits] : extraits;
-}
-
-function carte(s, nbExtraits) {
-  const visibles = textes(s, nbExtraits);
-  // Sous une synthèse, les extraits d'origine restent consultables avec les sources.
-  const caches = visibles[0]?.auto ? s.extraits.filter((e) => !visibles.includes(e)) : [];
+// Dans les onglets : des extraits de presse. Dans le point du matin : la synthèse de l'IA dans un encadré,
+// puis les extraits à part. Un sujet important sans synthèse y garde un ou deux extraits.
+function carte(s, nbExtraits, point = false) {
+  const nb = point && !s.synthese ? (nbExtraits ? 2 : 1) : nbExtraits;
+  const visibles = s.extraits.slice(0, nb);
+  // Les autres extraits restent consultables avec les sources.
+  const caches = point ? s.extraits.slice(nb) : [];
   const paragraphe = (e) => el('p', {}, `${typo(e.texte)} `, el('cite', {}, e.source));
   const liens = s.sources.filter((x) => /^https?:\/\//.test(x.url));
   return el('article', { class: 'sujet' },
     el('h3', {}, typo(s.titre)),
-    ...visibles.map(paragraphe),
+    point && s.synthese ? el('div', { class: 'synthese' }, el('span', { class: 'marque' }, 'Synthèse IA'), el('p', {}, typo(s.synthese))) : null,
+    ...(point && visibles.length ? [el('div', { class: 'extraits' }, el('span', { class: 'marque' }, visibles.length > 1 ? "Extraits d'articles" : "Extrait d'article"), ...visibles.map(paragraphe))] : visibles.map(paragraphe)),
     el('details', {},
       el('summary', {}, `${s.nb > 1 ? `${s.nb} sources` : '1 source'}, ${quand(s.dernier)}`),
       ...caches.map(paragraphe),
@@ -114,7 +116,7 @@ function afficher() {
   if (p) {
     // Avant l'heure de parution, l'édition précédente reste lisible, avec son jour.
     const jour = memeJour(p.des, Date.now()) ? '' : `${new Date(p.des).toLocaleDateString('fr-FR', { weekday: 'long' })}, `;
-    blocs.push(el('button', { class: 'matinale', type: 'button', onclick: ouvrirPoint }, el('strong', {}, 'Le point du matin'), el('span', {}, `${jour}${p.minutes} min`)));
+    blocs.push(el('button', { class: 'matinale', type: 'button', onclick: ouvrirPoint }, el('strong', {}, 'Le point du matin'), el('span', {}, `${jour}${nbSujets(p.total)}`)));
   }
   if (!cle) blocs.push(message("Choisissez votre région ou votre département pour voir l'actualité près de chez vous.", 'Choisir', ouvrirReglages));
   else if (!d) blocs.push(horsLigne ? message('Les actualités ne sont pas accessibles pour le moment.', 'Réessayer', actualiser) : message('Chargement des actualités…'));
@@ -131,12 +133,9 @@ function afficher() {
   if (d) $('#maj').textContent = `Actualisé ${quand(d.maj)}. Les textes sont des extraits des articles cités.`;
 }
 
-/* ---------- Le point du matin : 5, 10 ou 15 minutes de lecture ---------- */
+/* ---------- Le point du matin : court, normal ou complet ---------- */
 
-const MOTS_MINUTE = 220;
-// Extraits de presse ajoutés sous la synthèse, selon le temps de lecture.
-const extraitsPoint = () => ({ 5: 1, 10: 2, 15: 3 }[prefs.duree]);
-const nbMots = (s) => [s.titre, ...textes(s, extraitsPoint()).map((e) => e.texte)].join(' ').split(/\s+/).length;
+const nbSujets = (n) => `${n} sujet${n > 1 ? 's' : ''}`;
 
 function composerPoint() {
   const edition = (donnees.get('point')?.editions || []).filter((e) => e.des <= Date.now() && Object.values(e.zones).flat().length).at(-1);
@@ -146,17 +145,12 @@ function composerPoint() {
     [nomPays(), edition.zones[zone('pays')] || []],
   ];
   const choisis = files.map(() => []);
-  let mots = 0;
   // À tour de rôle entre le monde et le pays, du plus important au moins important.
   for (let rang = 0; rang < 30; rang++) files.forEach(([, sujets], i) => {
     const s = sujets[rang];
-    if (!s || choisis.some((c) => c.some((x) => memeUrl(x, s)))) return;
-    const n = nbMots(s);
-    if (mots + n > prefs.duree * MOTS_MINUTE) return;
-    mots += n;
-    choisis[i].push(s);
+    if (s && choisis[i].length < FORMATS[prefs.format].sujets && !choisis.some((c) => c.some((x) => memeUrl(x, s)))) choisis[i].push(s);
   });
-  return { sections: files.map(([nom], i) => [nom, choisis[i]]), des: edition.des, minutes: Math.max(1, Math.round(mots / MOTS_MINUTE)) };
+  return { sections: files.map(([nom], i) => [nom, choisis[i]]), total: choisis.flat().length, des: edition.des };
 }
 
 // Même croix que dans les réglages.
@@ -173,11 +167,10 @@ function remplirPoint() {
   const date = new Date(p.des).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const feuille = el('div', { class: 'feuille' },
     el('div', { class: 'barre' }, el('h2', { id: 'point-titre', tabindex: '-1', autofocus: '' }, 'Le point du matin'), boutonFermer()),
-    el('p', { class: 'date' }, `${date}, ${p.minutes} min de lecture`));
-  feuille.append(choix('duree-point', 'Temps de lecture', DUREES.map((d) => [d, `${d} min`]), prefs.duree, (d) => { changer({ duree: Number(d) }); remplirPoint(); $('#point input:checked').focus(); }));
-  for (const [nom, sujets] of p.sections) if (sujets.length) feuille.append(el('h2', { class: 'rubrique' }, nom), ...sujets.map((s) => carte(s, extraitsPoint())));
-  feuille.append(el('p', { class: 'note' }, p.minutes < prefs.duree ? `Vous êtes à jour : l'actualité de ce matin tient en ${p.minutes} min.` : 'Vous êtes à jour.'),
-    el('p', { class: 'note' }, 'Les synthèses automatiques sont écrites par une IA à partir des articles cités et peuvent contenir des erreurs.'));
+    el('p', { class: 'date' }, `${date}, ${nbSujets(p.total)}`));
+  feuille.append(choix('format-point', 'Format', Object.entries(FORMATS).map(([v, f]) => [v, f.nom]), prefs.format, (v) => { changer({ format: v }); remplirPoint(); $('#point input:checked').focus(); }));
+  for (const [nom, sujets] of p.sections) if (sujets.length) feuille.append(el('h2', { class: 'rubrique' }, nom), ...sujets.map((s) => carte(s, FORMATS[prefs.format].extraits, true)));
+  feuille.append(el('p', { class: 'note' }, 'Vous êtes à jour. Les synthèses IA sont écrites automatiquement à partir des articles cités et peuvent contenir des erreurs.'));
   $('#point').replaceChildren(feuille);
 }
 
@@ -212,7 +205,7 @@ function remplirReglages() {
   $('#choix-quantite').replaceChildren(
     choix('niveau', "Quantité d'information", Object.entries(NIVEAUX).map(([v, n]) => [v, n.nom]), prefs.niveau, (v) => { changer({ niveau: v }); $('#choix-quantite input[name=niveau]:checked').focus(); }),
     el('p', { class: 'aide' }, `Jusqu'à ${NIVEAUX[prefs.niveau].sujets} sujets par onglet, ${NIVEAUX[prefs.niveau].extraits > 1 ? `${NIVEAUX[prefs.niveau].extraits} extraits` : '1 extrait'} au plus par sujet.`),
-    choix('duree', 'Point du matin', DUREES.map((d) => [d, `${d} min`]), prefs.duree, (d) => { changer({ duree: Number(d) }); $('#choix-quantite input[name=duree]:checked').focus(); }));
+    choix('format', 'Point du matin', Object.entries(FORMATS).map(([v, f]) => [v, f.nom]), prefs.format, (v) => { changer({ format: v }); $('#choix-quantite input[name=format]:checked').focus(); }));
   $('#choix-pays').value = prefs.pays;
   $('#choix-region').value = prefs.region;
   $('#choix-dep').value = prefs.dep;
