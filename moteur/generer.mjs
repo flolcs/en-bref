@@ -45,12 +45,12 @@ const apres = produire({ contenus, precedents: avant, maintenant: Date.now(), fu
 // les sujets sans synthèse gardent leurs extraits de presse.
 const IA = (process.env.IA || '').replace(/\/$/, '');
 async function demander(messages) {
-  const r = await fetch(`${IA}/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, temperature: 0.05, max_tokens: 220 }), signal: AbortSignal.timeout(120_000) });
+  const r = await fetch(`${IA}/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, temperature: 0.05, max_tokens: 220 }), signal: AbortSignal.timeout(180_000) });
   if (!r.ok) throw new Error(`statut ${r.status}`);
   return (await r.json()).choices[0].message.content || '';
 }
 async function iaPrete() {
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 90; i++) {
     try { if ((await fetch(`${IA}/health`, { signal: AbortSignal.timeout(5000) })).ok) return true; } catch { /* pas encore démarrée */ }
     await new Promise((r) => setTimeout(r, 2000));
   }

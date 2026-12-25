@@ -2,7 +2,7 @@
 // Un texte n'est publié que s'il passe les vérifications ci-dessous ; sinon l'application
 // montre les extraits de presse. Aucun accès réseau ici : la fonction « demander » est fournie.
 
-const VERSION = 2; // à augmenter si les consignes changent : les synthèses sont alors refaites
+const VERSION = 3; // à augmenter si les consignes changent : les synthèses sont alors refaites
 
 const simple = (t) => t.replace(/’/g, "'").normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').toLowerCase();
 const enMots = (t) => simple(t).match(/[a-z0-9]+/g) || [];
@@ -16,10 +16,10 @@ const recoupable = (s) => s.nb >= 2 && (s.extraits.length >= 2 || s.sources.leng
 
 const CONSIGNES = `Tu rédiges des synthèses d'actualité en français, neutres et factuelles.
 Règles :
-- Écris de 1 à 3 phrases courtes, 60 mots au maximum, dans un seul paragraphe.
+- Écris 2 ou 3 phrases courtes, 70 mots au maximum, dans un seul paragraphe.
 - Commence par le fait principal, puis ajoute les précisions utiles.
 - Chaque information doit figurer dans les textes fournis. N'invente aucun détail, contexte, cause, réaction ou conclusion.
-- Reste proche des mots des sources. S'il y a peu d'informations, une seule phrase suffit.
+- Reste proche des mots des sources. Si elles disent peu de choses, une seule phrase suffit.
 - Garde les réserves des sources quand elles existent, et n'en ajoute pas.
 - Si des chiffres diffèrent entre les médias, donne-les tous les deux.
 - Ne cite pas les médias, ne parle pas des articles et ne commente pas.
