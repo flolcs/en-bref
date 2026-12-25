@@ -57,7 +57,7 @@ const OUVERTURES = new Set(`a afin ainsi alors apres au aucun aucune aujourd aup
 const RESERVE = /probable|presum|soupconn|suspect|aurai|serai|pourrai|possible|selon|d'apres|accus|mis en examen|mise en examen|mis en cause/;
 
 // Mots neutres, qui peuvent apparaître sans figurer dans les sources : ils n'ajoutent pas de fait.
-const NEUTRES = new Set(`alors apres aussi autre autres aupres avant avec avoir avait avaient ayant cela celle celui ceux cette chez comme contre dans depuis dont egalement elle elles encore entre etait etaient etant etre fait faire faisant font leur leurs lors lorsque mais meme notamment nous ont outre par parmi pendant personne personnes plus plusieurs pour pres quand quatre deux trois cinq sans selon sera seront soit sont sous suite sur tandis tous tout toute toutes toutefois vers ainsi afin apres ete deja hors homme hommes femme femmes aurait auraient annonce annoncent indique indiquent affirme affirment declare concernant commis commise commises produit produite produits produites evoque evoquent`.split(/\s+/));
+const NEUTRES = new Set(`alors apres aussi autre autres aupres avant avec avoir avait avaient ayant cela celle celui ceux cette chez comme contre dans depuis dont egalement elle elles encore entre etait etaient etant etre fait faire faisant font leur leurs lors lorsque mais meme notamment nous ont outre par parmi pendant personne personnes plus plusieurs pour pres quand quatre deux trois cinq sans selon sera seront soit sont sous suite sur tandis tous tout toute toutes toutefois vers ainsi afin apres ete deja hors homme hommes femme femmes aurait auraient annonce annoncent indique indiquent affirme affirment declare concernant commis commise commises produit produite produits produites evoque evoquent accuse accuses accusee accusees soupconne soupconnes soupconnee soupconnees`.split(/\s+/));
 // Équivalences sûres : un mot d'une ligne est admis si un autre de la même ligne est dans les sources.
 const FAMILLES = ['mort morts morte mortes deces decede decedes decedee decedees tue tues tuee tuees', 'arrete arretes arretee arretees arrestation interpelle interpelles interpellee interpellees interpellation', 'fuite cavale', 'prison reclusion', 'tir tirs fusillade'].map((l) => l.split(' '));
 
@@ -120,8 +120,9 @@ export function refus(texte, s) {
 
   // Présomption d'innocence et incertitude : une réserve des sources ne doit pas disparaître.
   if (RESERVE.test(simple(matiere({ ...s, extraits: [] }).join(' '))) && !RESERVE.test(simple(texte))) return 'réserve perdue';
-  // Une personne soupçonnée dans un seul des textes ne doit pas devenir coupable dans la synthèse.
+  // Une personne soupçonnée, détenue ou en attente de procès dans un seul des textes ne doit pas devenir coupable dans la synthèse.
   if (/soupconn|presum|mise?s? en examen|mise?s? en cause/.test(simple(source)) && !RESERVE.test(simple(texte))) return 'réserve perdue';
+  if (/garde a vue|detention provisoire|ecroue|\bproces\b/.test(simple(source)) && !/condamn/.test(simple(s.titre)) && !RESERVE.test(simple(texte))) return 'réserve perdue';
 
   const longs = [...new Set(enMots(texte).filter((m) => m.length > 4))];
   if (longs.filter(connu).length < longs.length * 0.4) return 'hors sujet';
