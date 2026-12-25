@@ -2,7 +2,7 @@
 // Un texte n'est publié que s'il passe les vérifications ci-dessous ; sinon l'application
 // montre les extraits de presse. Aucun accès réseau ici : la fonction « demander » est fournie.
 
-const VERSION = 3; // à augmenter si les consignes changent : les synthèses sont alors refaites
+const VERSION = 4; // à augmenter si les consignes changent : les synthèses sont alors refaites
 
 const simple = (t) => t.replace(/’/g, "'").normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').toLowerCase();
 const enMots = (t) => simple(t).match(/[a-z0-9]+/g) || [];
@@ -61,7 +61,7 @@ const OUVERTURES = new Set(`a afin ainsi alors apres au aucun aucune aujourd aup
 const RESERVE = /probable|presum|soupconn|suspect|aurai|serai|pourrai|possible|selon|d'apres|accus|mis en examen|mise en examen|mis en cause/;
 
 // Mots neutres, qui peuvent apparaître sans figurer dans les sources : ils n'ajoutent pas de fait.
-const NEUTRES = new Set(`alors apres aussi autre autres aupres avant avec avoir avait avaient ayant cela celle celui ceux cette chez comme contre dans depuis dont egalement elle elles encore entre etait etaient etant etre fait faire faisant font leur leurs lors lorsque mais meme notamment nous ont outre par parmi pendant personne personnes plus plusieurs pour pres quand quatre deux trois cinq sans selon sera seront soit sont sous suite sur tandis tous tout toute toutes toutefois vers ainsi afin apres ete deja hors homme hommes femme femmes aurait auraient commis commise commises produit produite produits produites evoque evoquent`.split(/\s+/));
+const NEUTRES = new Set(`alors apres aussi autre autres aupres avant avec avoir avait avaient ayant cela celle celui ceux cette chez comme contre dans depuis dont egalement elle elles encore entre etait etaient etant etre fait faire faisant font leur leurs lors lorsque mais meme notamment nous ont outre par parmi pendant personne personnes plus plusieurs pour pres quand quatre deux trois cinq sans selon sera seront soit sont sous suite sur tandis tous tout toute toutes toutefois vers ainsi afin apres ete deja hors homme hommes femme femmes aurait auraient annonce annoncent indique indiquent affirme affirment declare concernant commis commise commises produit produite produits produites evoque evoquent`.split(/\s+/));
 // Équivalences sûres : un mot d'une ligne est admis si un autre de la même ligne est dans les sources.
 const FAMILLES = ['mort morts morte mortes deces decede decedes decedee decedees tue tues tuee tuees', 'arrete arretes arretee arretees arrestation interpelle interpelles interpellee interpellees interpellation', 'fuite cavale', 'prison reclusion', 'tir tirs fusillade'].map((l) => l.split(' '));
 
@@ -76,10 +76,14 @@ export function ajouts(phrase, s) {
     && !FAMILLES.some((f) => f.includes(m) && f.some((x) => connus.has(x))));
 }
 
+// Retire la mise en forme ajoutée par l'IA (gras, retours à la ligne, « Synthèse : ») sans toucher aux mots.
+export const nettoyer = (t) => t.replace(/[*_`#]+/g, '').replace(/\s+/g, ' ').replace(/^\s*(synth[eè]se|r[eé]sum[eé])\s*:\s*/i, '').trim();
+
 // Ne garde que les phrases entièrement appuyées par les sources. Sans la première, tout est écarté.
 export function epurer(texte, s) {
   const phrases = texte.match(/.+?[.!?](?=\s+[\p{Lu}«"“]|$)/gu) || [];
-  const sures = phrases.map((p) => !ajouts(p, s).length);
+  const permis = nombres(matiere(s).join(' . '));
+  const sures = phrases.map((p) => !ajouts(p, s).length && [...nombres(p)].every((n) => permis.has(n)));
   return sures[0] ? phrases.filter((_, i) => sures[i]).map((p) => p.trim()).join(' ') : '';
 }
 
@@ -122,12 +126,14 @@ export function refus(texte, s) {
 
 /* ---------- Traitement des zones choisies ---------- */
 
-export function aFaire(apres, avant, zones, parZone = 12) {
+// Seuls les sujets du point du matin sont synthétisés ; le direct reste en extraits de presse.
+export function aFaire(apres, avant, zones, parZone = 20) {
+  for (const d of Object.values(apres)) for (const s of d.jour) delete s.synthese;
   // Une synthèse reste valable tant que les textes dont elle est tirée n'ont pas changé.
   const faites = new Map();
-  for (const d of Object.values(avant)) for (const s of [...(d.matin?.sujets || []), ...(d.jour || [])]) if (s.synthese) faites.set(s.synthese.cle, s.synthese);
+  for (const d of Object.values(avant)) for (const s of d.matin?.sujets || []) if (s.synthese) faites.set(s.synthese.cle, s.synthese);
 
-  const files = zones.filter((z) => apres[z]).map((z) => [...apres[z].jour.filter((s) => s.fort), ...apres[z].matin.sujets.slice(0, parZone)]);
+  const files = zones.filter((z) => apres[z]).map((z) => apres[z].matin.sujets.slice(0, parZone));
   const liste = [];
   // À tour de rôle entre les zones, du plus important au moins important.
   for (let rang = 0; files.some((f) => rang < f.length); rang++) for (const f of files) {
@@ -150,7 +156,7 @@ export async function synthetiser(liste, { demander, echeance, noter = () => {} 
     if (Date.now() >= echeance || bilan.pannes >= 2) break;
     let texte;
     try { texte = (await demander(messages(s))).trim(); } catch (e) { bilan.pannes++; noter(`IA : ${e.message}`); continue; }
-    const brut = texte;
+    const brut = nettoyer(texte);
     texte = epurer(brut, s);
     const motifRefus = texte ? refus(texte, s) : refus(brut, s) || `détail absent des sources : ${ajouts(brut, s).slice(0, 4).join(', ')}`;
     // Un refus est mémorisé lui aussi, pour ne pas recommencer toutes les demi-heures.
