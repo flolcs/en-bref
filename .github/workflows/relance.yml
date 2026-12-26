@@ -1,0 +1,50 @@
+name: Relancer toutes les 2 heures
+
+# Le planificateur de GitHub saute beaucoup de passages. Ici, chaque passage attend 2 heures,
+# lance la publication, puis lance le passage suivant. L'attente est faite par le minuteur de
+# l'environnement « minuteur » (Settings > Environments) : elle n'occupe aucune machine.
+# Pour tout arrêter : Actions > Relancer toutes les 2 heures > Disable workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+# Une seule attente à la fois, quel que soit le nombre de lancements.
+concurrency:
+  group: relance
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # Sans minuteur, les passages s'enchaîneraient sans pause : on s'arrête là.
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      minutes: ${{ steps.lire.outputs.minutes }}
+    steps:
+      - id: lire
+        run: |
+          minutes=$(gh api "repos/$GH_REPO/environments/minuteur" --jq '[.protection_rules[]? | select(.type == "wait_timer") | .wait_timer] | first // 0' 2>/dev/null) || minutes=0
+          echo "Minuteur : $minutes minutes"
+          echo "minutes=$minutes" >> "$GITHUB_OUTPUT"
+
+  relancer:
+    needs: verifier
+    if: fromJSON(needs.verifier.outputs.minutes) >= 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: minuteur
+    steps:
+      - name: Publier les actualités
+        continue-on-error: true
+        run: gh workflow run publier.yml --ref main
+      - name: Préparer le passage suivant
+        run: |
+          for i in 1 2 3 4 5; do gh workflow run relance.yml --ref main && exit 0; sleep 20; done
+          exit 1

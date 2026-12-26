@@ -2,7 +2,7 @@ name: Publier les actualités
 
 on:
   schedule:
-    - cron: '17 * * * *' # une fois par heure
+    - cron: '17 */2 * * *' # secours : GitHub saute beaucoup de ces passages, voir relance.yml
   push:
     branches: [main]
   workflow_dispatch:
@@ -88,6 +88,14 @@ jobs:
       # GitHub suspend les tâches planifiées après 60 jours sans modification du dépôt.
       - name: Garder la planification active
         run: gh workflow enable publier.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      # Le relais (relance.yml) repart d'ici s'il s'est arrêté. S'il tourne déjà, rien ne change.
+      - name: Entretenir le relais
+        if: always()
+        continue-on-error: true
+        run: gh workflow run relance.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
