@@ -40,9 +40,9 @@ Ce code est personnel : ne le mettez jamais dans un fichier du dépôt, qui est 
 
 ## Fonctionnement
 
-- Une fois par heure, jour et nuit, GitHub lit environ 300 flux de presse, regroupe les articles qui parlent du même fait et les classe. Le nombre de médias qui en parlent compte le plus.
-- Les onglets Monde, pays et local sont actualisés à chaque passage, sans IA. GitHub peut avoir du retard, surtout aux heures chargées.
-- **Le point du matin** paraît une fois par jour, à 6 h. Il est préparé dans la nuit, à partir de 3 h, et couvre le monde et la France. Chaque sujet y a une synthèse écrite par l'IA, dans un encadré coloré ; les extraits d'articles sont présentés à part. L'actualité locale reste dans son onglet.
+- Toutes les 2 heures, jour et nuit, GitHub lit environ 300 flux de presse, regroupe les articles qui parlent du même fait et les classe. Le nombre de médias qui en parlent compte le plus.
+- Les onglets Monde, pays et local sont actualisés à chaque passage, sans IA. Chaque passage lance le suivant, grâce au minuteur de l'environnement `minuteur` (Settings > Environments du projet, 120 minutes). Pour tout arrêter : Actions > Relancer toutes les 2 heures > Disable workflow.
+- **Le point du matin** paraît une fois par jour, à 6 h. Il est préparé dans la nuit, à partir de 2 h, et couvre le monde et la France. Chaque sujet y a une synthèse écrite par l'IA, dans un encadré coloré ; les extraits d'articles sont présentés à part. L'actualité locale reste dans son onglet.
 - Dans les réglages, la **quantité d'information** (minimale, moyenne, maximale) change le nombre de sujets et la longueur des textes. Le **point du matin** a trois formats : **Court** (4 sujets au plus pour le monde et 4 pour le pays, synthèse seule), **Normal** (8 et 8, avec un extrait d'article) et **Complet** (tous les sujets, avec deux extraits).
 - **Depuis ce matin** ne montre que les faits nouveaux et importants. Une alerte exige au moins 5 médias pour le monde et le pays, 3 pour le local.
 - Les textes sont des extraits des résumés publiés par les médias, avec leur nom et le lien vers l'article.
